@@ -1,0 +1,5 @@
+# Netscape HTTP Cookie File
+# exactly what you get from a "cookies.txt" export
+.netflix.com	TRUE	/	TRUE	1893456000	NetflixId	PASTE_YOUR_NETFLIX_ID_HERE
+.netflix.com	TRUE	/	TRUE	1893456000	SecureNetflixId	PASTE_YOUR_SECURE_NETFLIX_ID_HERE
+.netflix.com	TRUE	/	FALSE	0	nfvdid	PASTE_NFVDID_HERE
