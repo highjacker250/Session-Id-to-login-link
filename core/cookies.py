@@ -4,6 +4,7 @@ Accepts a single account or many accounts in one blob, then splits into bundles.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from typing import Any, Iterable, Optional
@@ -196,6 +197,25 @@ def _primary_signature(cookies: list[Cookie]) -> str:
         if by_name.get(key):
             return f"{key}:{by_name[key]}"
     return "|".join(sorted(f"{c.name}={c.value}" for c in cookies))
+
+
+def _bundle_hash(bundle: Bundle) -> str:
+    """Unique fingerprint for a cookie set — used to drop duplicate bundles."""
+    pairs = sorted((c.name, c.value) for c in bundle.cookies if c.name and c.value)
+    return hashlib.sha256(str(pairs).encode("utf-8")).hexdigest()[:16]
+
+
+def dedupe_bundles(bundles: list[Bundle]) -> list[Bundle]:
+    """Drop bundles whose cookie fingerprint already appeared in the list."""
+    seen: set[str] = set()
+    out: list[Bundle] = []
+    for bundle in bundles:
+        fingerprint = _bundle_hash(bundle)
+        if fingerprint in seen:
+            continue
+        seen.add(fingerprint)
+        out.append(bundle)
+    return out
 
 
 def split_bundles(cookies: list[Cookie], label_prefix: str = "", source: str = "paste") -> list[Bundle]:
