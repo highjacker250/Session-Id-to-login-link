@@ -40,11 +40,15 @@ from .models import CheckResult
 
 # Known proxy source repos for display
 SOURCE_URLS = {
-    "proxifly": "https://github.com/proxifly/free-proxy-list",
     "speedx-http": "https://github.com/TheSpeedX/PROXY-List",
     "speedx-socks5": "https://github.com/TheSpeedX/PROXY-List",
-    "proxyscrape": "https://www.proxyscrape.com",
-    "proxy-list-download": "https://www.proxy-list.download",
+    "dinoz0rg-http": "https://github.com/dinoz0rg/proxy-list",
+    "dinoz0rg-socks5": "https://github.com/dinoz0rg/proxy-list",
+    "kangproxy-http": "https://github.com/officialputuid/KangProxy",
+    "kangproxy-socks5": "https://github.com/officialputuid/KangProxy",
+    "komutan-http": "https://github.com/komutan234/Proxy-List-Free",
+    "komutan-socks5": "https://github.com/komutan234/Proxy-List-Free",
+    "thordata-all": "https://github.com/Thordata/awesome-free-proxy-list",
 }
 
 # --------------------------------------------------------------------------- #
@@ -472,12 +476,13 @@ def proxy_blocks(stats: dict[str, Any]) -> list[Any]:
         
     schemes = ", ".join(f"{k} {v}" for k, v in sorted((stats.get("by_scheme") or {}).items())) or "none"
     
-    # Wrap sources in a nice formatted list
+    # Wrap sources in a nice formatted list with clickable GitHub links
     source_lines = []
     for src_name, count in sorted((stats.get("by_source") or {}).items()):
         url = SOURCE_URLS.get(src_name)
         if url:
-            source_lines.append(f"• {src_name} ({count}) — <a href='{url}'>{url}</a>")
+            # Use <a> tag for rich messages (works in blockquotes)
+            source_lines.append(f"• {src_name} ({count}) — <a href='{url}'>{url.replace('https://github.com/', '')}</a>")
         else:
             source_lines.append(f"• {src_name} ({count})")
     sources_text = "\n".join(source_lines) or "none"
@@ -489,7 +494,11 @@ def proxy_blocks(stats: dict[str, Any]) -> list[Any]:
             icon("list"), f" candidates {stats.get('candidates', 0)}",
         ),
         para(icon("globe"), f"  {schemes}"),
-        para(icon("download"), "  sources:\n", sources_text),
+        # Wrap the sources in a blockquote for better visual separation
+        quote(
+            icon("download"), "  sources:\n", sources_text,
+            credit="github repos"
+        ),
         para(icon("refresh"), f"  last refresh {human_ts(stats.get('last_validate'))}"),
     ]
     if stats.get("alive", 0) == 0:
