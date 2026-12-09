@@ -1,0 +1,2 @@
+# Only needed when BROWSER=obscura or BROWSER=playwright
+playwright>=1.44

@@ -1,0 +1,15 @@
+services:
+  cookie-bot:
+    build: .
+    container_name: cookie-bot
+    restart: unless-stopped
+    env_file:
+      - .env
+    volumes:
+      - ./data:/app/data
+      - ./proxies.txt:/app/proxies.txt:ro
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
