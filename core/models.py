@@ -9,10 +9,17 @@ from typing import Any, Optional
 SESSION_COOKIE = 0
 
 # Primary cookies that identify / authenticate a session per service.
-PRIMARY_KEYS = ("NetflixId", "SecureNetflixId", "sp_dc", "sp_key", "sessionid")
+PRIMARY_KEYS = (
+    "NetflixId", "SecureNetflixId", "sp_dc", "sp_key", "sessionid",
+    "__Secure-next-auth.session-token", "openai-session", 
+    "auth_token", "at-main"
+)
 
 NETFLIX_KEYS = {"NetflixId", "SecureNetflixId", "nfvdid", "flwssn", "clSharedContext", "udrg"}
 SPOTIFY_KEYS = {"sp_dc", "sp_key", "sp_t", "sp_gaid", "sp_tid", "sp_landing", "sp_landingref"}
+CHATGPT_KEYS = {"__Secure-next-auth.session-token", "openai-session"}
+GROK_KEYS = {"auth_token", "ct0", "twid"}
+PRIME_KEYS = {"at-main", "session-id", "session-token"}
 
 
 @dataclass
@@ -92,14 +99,19 @@ class Bundle:
     # ---------- classification ----------
     def service(self) -> str:
         names = {c.name for c in self.cookies}
-        if names & {"NetflixId", "SecureNetflixId"}:
+        domains = {c.domain.lower() for c in self.cookies if c.domain}
+        
+        if names & {"NetflixId", "SecureNetflixId"} or names & NETFLIX_KEYS:
             return "netflix"
-        if "sp_dc" in names:
+        if "sp_dc" in names or names & SPOTIFY_KEYS:
             return "spotify"
-        if names & NETFLIX_KEYS:
-            return "netflix"
-        if names & SPOTIFY_KEYS:
-            return "spotify"
+        if names & CHATGPT_KEYS or any("openai" in d for d in domains):
+            return "chatgpt"
+        if names & GROK_KEYS or any("x.com" in d or "twitter" in d for d in domains):
+            return "grok"
+        if names & PRIME_KEYS or any("primevideo" in d or "amazon" in d for d in domains):
+            return "prime"
+            
         return "unknown"
 
     # ---------- expiry ----------
@@ -198,7 +210,7 @@ class CheckResult:
     def session_id(self) -> Optional[str]:
         if not self.bundle:
             return None
-        return self.bundle.get("NetflixId") or self.bundle.get("sp_dc")
+        return self.bundle.get("NetflixId") or self.bundle.get("sp_dc") or self.bundle.get("__Secure-next-auth.session-token")
 
     def to_row(self, batch_id: int, user_id: int, checked_at: int) -> dict[str, Any]:
         b = self.bundle
