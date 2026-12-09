@@ -1,32 +1,29 @@
 services:
   - type: web
-    name: obscura-cdp
-    runtime: image
-    image:
-      url: ghcr.io/h4ckf0r0day/obscura:latest
-    plan: starter
-    envVars:
-      - key: PORT
-        value: "9222"
-    disk:
-      name: obscura-data
-      mountPath: /data
-      sizeGB: 1
-    healthCheckPath: /json/version
-
-  - type: worker
     name: cookie-bot
     env: docker
-    plan: starter
+    plan: starter          # or "free" if you want to test
+    region: singapore
+    healthCheckPath: /health
+    autoDeploy: true
     envVars:
-      - key: BROWSER
-        value: obscura
-      - key: OBSCURA_CDP
-        value: https://obscura-cdp.onrender.com
       - key: BOT_TOKEN
         sync: false
       - key: ADMIN_IDS
         sync: false
+      - key: BROWSER
+        value: playwright   # or obscura if binary worked
+      - key: BROWSER_VERIFY
+        value: alive
+      - key: RICH
+        value: "yes"
+      - key: RICH_BUTTONS
+        value: "yes"
+      - key: PROXY_MODE
+        value: rotate
+      - key: TRUST_ENV
+        value: "yes"
       - key: PYTHONUNBUFFERED
         value: "1"
-    autoDeploy: true
+      - key: DB_PATH
+        value: data/bot.db
