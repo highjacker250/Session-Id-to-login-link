@@ -47,6 +47,54 @@ from core.tvlogin import normalize_code, pair_best
 
 load_dotenv()
 
+# ─── Health check server for Render Web Service ───
+from http.server import HTTPServer, BaseHTTPRequestHandler
+import threading
+
+
+class HealthHandler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        if self.path in ("/", "/health", "/api/health"):
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.end_headers()
+            self.wfile.write(b'{"ok":true,"service":"cookie-bot","status":"running"}')
+        else:
+            self.send_response(404)
+            self.end_headers()
+
+    def log_message(self, *args):
+        pass
+
+
+def start_health_server():
+    port = int(os.getenv("PORT", "8080"))
+    try:
+        server = HTTPServer(("0.0.0.0", port), HealthHandler)
+        print(f"[health] listening on 0.0.0.0:{port}")
+        server.serve_forever()
+    except Exception as exc:
+        print(f"[health] failed to start: {exc}")
+
+
+async def self_ping_loop():
+    """Keep Render free-tier web service awake."""
+    url = os.getenv("RENDER_EXTERNAL_URL", "").strip()
+    if not url:
+        print("[self-ping] RENDER_EXTERNAL_URL not set — skipping")
+        return
+    ping_url = f"{url.rstrip('/')}/health"
+    await asyncio.sleep(30)
+    while True:
+        try:
+            async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=10)) as session:
+                async with session.get(ping_url) as resp:
+                    print(f"[self-ping] {resp.status} ← {ping_url}")
+        except Exception as exc:
+            print(f"[self-ping] failed: {exc}")
+        await asyncio.sleep(300)
+
 # --------------------------------------------------------------------------- #
 # config
 # --------------------------------------------------------------------------- #
@@ -1250,6 +1298,13 @@ async def fallback(message: Message) -> None:
 async def main() -> None:
     if not BOT_TOKEN:
         raise SystemExit("BOT_TOKEN is missing — copy .env.example to .env and fill it in.")
+
+    # ─── Start health server in background thread (Render Web Service) ───
+    threading.Thread(target=start_health_server, daemon=True).start()
+
+    # ─── Start self-ping loop (keeps Render free tier awake) ───
+    asyncio.create_task(self_ping_loop())
+
     await store.init()
     if PROXY_POOL.enabled:
         PROXY_POOL.start()
