@@ -6,16 +6,11 @@ die constantly — so the pool keeps re-fetching and re-validating on a timer an
 simply falls back to a direct connection when it has nothing usable.
 
 Sources (all public, plain-text):
-  * proxifly/free-proxy-list   — mixed schemes, one `scheme://host:port` per line
-  * TheSpeedX/PROXY-List       — host:port files split by protocol
-  * ProxyScrape / proxy-list.download — extra http lists
-
-Not list sources, wired differently:
-  * oxylabs/free-proxy-list    — a sign-up product, not a scrapeable list, so it
-                                 is supported as *your own* credentials instead
-                                 (OXYLABS_* in .env -> static proxy)
-  * snail007/goproxy           — a proxy *server*, not a list. Point GOPROXY_URL
-                                 at your own instance and it is used as a proxy.
+  * TheSpeedX/PROXY-List       — most reliable, updates daily
+  * dinoz0rg/proxy-list        — verified checked proxies
+  * officialputuid/KangProxy   — fast, updates often
+  * komutan234/Proxy-List-Free — updates every 2 mins
+  * Thordata/awesome-free-proxy-list — daily verified
 
 Only http(s) proxies rotate per request. socks4/socks5 are collected too and
 used when `aiohttp-socks` is installed, through a dedicated connector.
@@ -71,31 +66,55 @@ class Source:
 
 
 DEFAULT_SOURCES: tuple[Source, ...] = (
-    Source(
-        "proxifly",
-        "https://raw.githubusercontent.com/proxifly/free-proxy-list/main/proxies/all/data.txt",
-        "",
-    ),
+    # TheSpeedX (most reliable, updates daily)
     Source(
         "speedx-http",
         "https://raw.githubusercontent.com/TheSpeedX/PROXY-List/master/http.txt",
         "http",
     ),
     Source(
-        "proxyscrape",
-        "https://api.proxyscrape.com/v2/?request=displayproxies&protocol=http"
-        "&timeout=10000&country=all&ssl=all&anonymity=all",
-        "http",
-    ),
-    Source(
-        "proxy-list-download",
-        "https://www.proxy-list.download/api/v1/get?type=http",
-        "http",
-    ),
-    Source(
         "speedx-socks5",
         "https://raw.githubusercontent.com/TheSpeedX/PROXY-List/master/socks5.txt",
         "socks5",
+    ),
+    # dinoz0rg (verified checked proxies)
+    Source(
+        "dinoz0rg-http",
+        "https://raw.githubusercontent.com/dinoz0rg/proxy-list/main/checked_proxies/http.txt",
+        "http",
+    ),
+    Source(
+        "dinoz0rg-socks5",
+        "https://raw.githubusercontent.com/dinoz0rg/proxy-list/main/checked_proxies/socks5.txt",
+        "socks5",
+    ),
+    # KangProxy (fast, updates often)
+    Source(
+        "kangproxy-http",
+        "https://cdn.jsdelivr.net/gh/officialputuid/KangProxy@main/http/http.txt",
+        "http",
+    ),
+    Source(
+        "kangproxy-socks5",
+        "https://cdn.jsdelivr.net/gh/officialputuid/KangProxy@main/socks5/socks5.txt",
+        "socks5",
+    ),
+    # komutan234 (updates every 2 mins)
+    Source(
+        "komutan-http",
+        "https://raw.githubusercontent.com/komutan234/Proxy-List-Free/main/proxies/http.txt",
+        "http",
+    ),
+    Source(
+        "komutan-socks5",
+        "https://raw.githubusercontent.com/komutan234/Proxy-List-Free/main/proxies/socks5.txt",
+        "socks5",
+    ),
+    # Thordata (daily verified, but fewer proxies)
+    Source(
+        "thordata-all",
+        "https://raw.githubusercontent.com/Thordata/awesome-free-proxy-list/main/proxies/all.txt",
+        "",
     ),
 )
 
@@ -201,8 +220,6 @@ class ProxyPool:
         for url in self.static:
             norm = normalize(url) if "://" not in url else url.strip()
             if norm:
-                # not trusted until it passes a probe — a stale entry must not
-                # look healthy just because someone put it in the env
                 self._entries[norm] = ProxyEntry(url=norm, source="static")
 
     # ------------------------------------------------------------------ #
@@ -221,7 +238,6 @@ class ProxyPool:
         except Exception:
             text = ""
         if not text:
-            # some hosts only resolve through the system resolver — curl still works
             text = await _curl(source.url)
         if not text:
             return []
@@ -300,7 +316,6 @@ class ProxyPool:
             for entry in self._entries.values()
             if not entry.unsupported and not entry.cooling(now, self.cooldown)
         ]
-        # never validated first, then stalest
         pool.sort(key=lambda e: (e.last_ok > 0, e.last_check))
         return pool[:limit]
 
@@ -368,7 +383,6 @@ class ProxyPool:
         healthy = [e for e in self._entries.values() if e.healthy(now, self.health_ttl)]
         if not healthy:
             return None
-        # prefer the least busy proxy so parallel workers spread out
         healthy.sort(key=lambda e: (e.in_flight, e.latency_ms or 9999))
         window = healthy[: max(4, len(healthy) // 4)]
         entry = window[self._cursor % len(window)]
@@ -483,18 +497,15 @@ def providers_from_env() -> list[Source]:
 def static_from_env() -> list[str]:
     out: list[str] = []
 
-    # your own proxies, one per line / comma separated
     for piece in re.split(r"[\s,]+", os.getenv("CUSTOM_PROXIES", "").strip()):
         url = normalize(piece) if piece else None
         if url:
             out.append(url)
 
-    # a proxy you run yourself (goproxy / any other) — used as a single proxy
     goproxy = os.getenv("GOPROXY_URL", "").strip()
     if goproxy:
         out.append(goproxy)
 
-    # Oxylabs (or any) account-based proxy: host + port + user + pass
     host = os.getenv("OXYLABS_HOST", "").strip()
     port = os.getenv("OXYLABS_PORT", "").strip()
     user = os.getenv("OXYLABS_USER", "").strip()
