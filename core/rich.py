@@ -38,6 +38,14 @@ from . import emoji as premium
 from .formatting import STATUS_ICON, STATUS_TEXT, esc, flag, human_left, human_ts
 from .models import CheckResult
 
+# Known proxy source repos for display
+SOURCE_URLS = {
+    "proxifly": "https://github.com/proxifly/free-proxy-list",
+    "speedx-http": "https://github.com/TheSpeedX/PROXY-List",
+    "speedx-socks5": "https://github.com/TheSpeedX/PROXY-List",
+    "proxyscrape": "https://www.proxyscrape.com",
+    "proxy-list-download": "https://www.proxy-list.download",
+}
 
 # --------------------------------------------------------------------------- #
 # small builders
@@ -461,8 +469,19 @@ def proxy_blocks(stats: dict[str, Any]) -> list[Any]:
             head(icon("shield"), " Proxies", size=2),
             para("Rotation is off — every check goes out on your own IP."),
         ]
+        
     schemes = ", ".join(f"{k} {v}" for k, v in sorted((stats.get("by_scheme") or {}).items())) or "none"
-    sources = ", ".join(f"{k} {v}" for k, v in sorted((stats.get("by_source") or {}).items())) or "none"
+    
+    # Wrap sources in a nice formatted list
+    source_lines = []
+    for src_name, count in sorted((stats.get("by_source") or {}).items()):
+        url = SOURCE_URLS.get(src_name)
+        if url:
+            source_lines.append(f"• {src_name} ({count}) — <a href='{url}'>{url}</a>")
+        else:
+            source_lines.append(f"• {src_name} ({count})")
+    sources_text = "\n".join(source_lines) or "none"
+
     blocks = [
         head(icon("bolt"), " Rotating proxies", size=2),
         para(
@@ -470,7 +489,7 @@ def proxy_blocks(stats: dict[str, Any]) -> list[Any]:
             icon("list"), f" candidates {stats.get('candidates', 0)}",
         ),
         para(icon("globe"), f"  {schemes}"),
-        para(icon("download"), f"  sources: {sources}"),
+        para(icon("download"), "  sources:\n", sources_text),
         para(icon("refresh"), f"  last refresh {human_ts(stats.get('last_validate'))}"),
     ]
     if stats.get("alive", 0) == 0:
