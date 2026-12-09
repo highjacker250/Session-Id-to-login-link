@@ -1,1 +1,18 @@
+[Unit]
+Description=Cookie Tool-Bot (Netflix / Spotify)
+After=network-online.target
+Wants=network-online.target
 
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/nf-cookie-bot
+EnvironmentFile=/opt/nf-cookie-bot/.env
+ExecStart=/opt/nf-cookie-bot/.venv/bin/python /opt/nf-cookie-bot/bot.py
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
