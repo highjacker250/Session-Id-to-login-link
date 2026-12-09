@@ -1,0 +1,20 @@
+[
+  {
+    "domain": ".netflix.com",
+    "name": "NetflixId",
+    "value": "PASTE_YOUR_NETFLIX_ID_HERE",
+    "path": "/",
+    "secure": true,
+    "httpOnly": true,
+    "expirationDate": 1893456000
+  },
+  {
+    "domain": ".netflix.com",
+    "name": "SecureNetflixId",
+    "value": "PASTE_YOUR_SECURE_NETFLIX_ID_HERE",
+    "path": "/",
+    "secure": true,
+    "httpOnly": true,
+    "expirationDate": 1893456000
+  }
+]
