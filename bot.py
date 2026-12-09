@@ -39,7 +39,7 @@ from dotenv import load_dotenv
 from core import exporter, formatting, rich
 from core.browser import BrowserVerifier
 from core.checker import Checker, parse_proxy_line
-from core.cookies import parse_cookie_text
+from core.cookies import parse_cookie_text, dedupe_bundles  # 🆕 dedupe_bundles added
 from core.models import Bundle, CheckResult
 from core.proxies import ProxyPool, providers_from_env, static_from_env
 from core.store import Store, bundle_from_row
@@ -322,6 +322,18 @@ async def run_check(message: Message, bundles: list[Bundle]) -> None:
         await message.answer("❌ Nothing parsed. Send cookies as Netscape, JSON or a `name=value; …` line.")
         return
 
+    # 🆕 Deduplicate bundles before checking
+    original_count = len(bundles)
+    bundles = dedupe_bundles(bundles)
+    if len(bundles) < original_count:
+        await message.answer(
+            f"🔍 Removed {original_count - len(bundles)} duplicate cookie(s). "
+            f"Checking {len(bundles)} unique account(s)."
+        )
+    if not bundles:
+        await message.answer("❌ All cookies were duplicates — nothing to check.")
+        return
+
     if len(bundles) > MAX_BUNDLES:
         await message.answer(f"⚠️ {len(bundles)} accounts found, only the first {MAX_BUNDLES} are checked.")
         bundles = bundles[:MAX_BUNDLES]
@@ -564,6 +576,15 @@ async def on_document(message: Message, state: FSMContext) -> None:
     for label, text in blocks:
         bundles.extend(parse_cookie_text(text, source="file", label=label))
 
+    # 🆕 Dedupe file-parsed bundles before checking
+    original_count = len(bundles)
+    bundles = dedupe_bundles(bundles)
+    if len(bundles) < original_count:
+        await message.answer(
+            f"🔍 Removed {original_count - len(bundles)} duplicate cookie file(s). "
+            f"Checking {len(bundles)} unique account(s)."
+        )
+
     await run_check(message, bundles)
 
 
@@ -574,6 +595,9 @@ async def nftoken_only(message: Message, bundles: list[Bundle]) -> None:
     if not bundles:
         await message.answer("❌ No cookie parsed. Need at least <code>NetflixId=…</code>.")
         return
+
+    # 🆕 Dedupe for NFToken-only path
+    bundles = dedupe_bundles(bundles)
 
     await pool_ready()
     checker = checker_for(nftoken=True, free_tokens=True)
