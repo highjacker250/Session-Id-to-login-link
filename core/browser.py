@@ -86,13 +86,15 @@ class BrowserVerifier:
         self._playwright = await async_playwright().start()
 
         if self.mode == "obscura":
-            self._browser = await self._playwright.chromium.connect_over_cdp(self.cdp_url)
+            ws_url = self.cdp_url.replace("http://", "ws://").replace("https://", "wss://")
+            if not ws_url.endswith("/devtools/browser"):
+                ws_url = ws_url.rstrip("/") + "/devtools/browser"
+            self._browser = await self._playwright.chromium.connect_over_cdp(ws_url)
         else:
             launch: dict[str, Any] = {
                 "headless": True,
                 "args": ["--no-sandbox", "--disable-dev-shm-usage"],
             }
-            # use a system chromium when playwright's own build is not installed
             exe = os.getenv("CHROMIUM_PATH", "").strip() or next(
                 (p for p in (shutil.which("chromium"), shutil.which("google-chrome"),
                              shutil.which("chromium-browser")) if p),
@@ -179,8 +181,6 @@ class BrowserVerifier:
                 return result
 
             await page.fill(selector, clean)
-            # the TV field is numeric on most receivers — if it stripped letters,
-            # fall back to the digits the user actually read off the screen
             try:
                 typed = await page.input_value(selector)
                 digits = "".join(ch for ch in clean if ch.isdigit())
@@ -188,6 +188,7 @@ class BrowserVerifier:
                     await page.fill(selector, digits)
             except Exception:
                 pass
+            
             submitted = False
             for candidate in (
                 'button[type="submit"]',
