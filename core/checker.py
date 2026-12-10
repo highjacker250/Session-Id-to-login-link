@@ -41,7 +41,7 @@ class Checker:
         generate_nftoken: bool = True,
         nftoken_for_free: bool = False,
         browser: Optional[BrowserVerifier] = None,
-        browser_verify: str = "off",
+        browser_verify: str = "all",
         skip_local_expired: bool = True,
         trust_env: bool = True,
         proxy_pool: Optional[ProxyPool] = None,
@@ -152,7 +152,6 @@ class Checker:
                 if self.pool is not None:
                     self.pool.report(proxy, ok, result.latency_ms or latency)
                 elif not ok:
-                    # rotate a bad static proxy to the back of the line
                     try:
                         self.proxies.remove(proxy)
                         self.proxies.append(proxy)
@@ -165,6 +164,7 @@ class Checker:
                 break
             await asyncio.sleep(0.4 * (attempt + 1))
 
+        # 🚨 FORCE BROWSER VERIFY (If enabled)
         if self.browser and self.browser.enabled and self.browser_verify != "off":
             needs = self.browser_verify == "all" or (
                 self.browser_verify == "alive" and result.status == "ALIVE"
@@ -192,7 +192,6 @@ class Checker:
             return []
 
         if self.pool is not None and self.pool.enabled and not self.pool.alive_count():
-            # first run with an empty pool: stock it once so the batch uses proxies
             try:
                 await self.pool.ensure(force=not self.pool.stats()["candidates"])
             except Exception:
@@ -242,7 +241,6 @@ async def quick_check(
     trust_env: bool = True,
     proxy_pool: Optional[ProxyPool] = None,
 ) -> CheckResult:
-    """Single-account convenience wrapper."""
     checker = Checker(
         concurrency=1,
         timeout=timeout,
