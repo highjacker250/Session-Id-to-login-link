@@ -58,13 +58,13 @@ BOT_TOKEN = os.getenv("BOT_TOKEN", "").strip()
 ADMIN_IDS = {
     int(x) for x in os.getenv("ADMIN_IDS", "").replace(" ", "").split(",") if x.strip().lstrip("-").isdigit()
 }
-CONCURRENCY = int(os.getenv("CONCURRENCY", "20"))
+CONCURRENCY = int(os.getenv("CONCURRENCY", "3")) # Reduced for faster accurate results
 TIMEOUT = int(os.getenv("REQUEST_TIMEOUT", "25"))
 GENERATE_NFTOKEN = os.getenv("NFTOKEN", "yes").lower() in ("1", "yes", "true", "on")
 NFTOKEN_FOR_FREE = os.getenv("NFTOKEN_FOR_FREE", "no").lower() in ("1", "yes", "true", "on")
 BROWSER_MODE = os.getenv("BROWSER", "none").strip().lower()
 OBSCURA_CDP = os.getenv("OBSCURA_CDP", "http://127.0.0.1:9222").strip()
-BROWSER_VERIFY = os.getenv("BROWSER_VERIFY", "off").strip().lower()
+BROWSER_VERIFY = os.getenv("BROWSER_VERIFY", "all").strip().lower() # Force all verify
 PROXY_FILE = os.getenv("PROXY_FILE", "proxies.txt").strip()
 PROXY_MODE = os.getenv("PROXY_MODE", "rotate").strip().lower()
 TRUST_ENV = os.getenv("TRUST_ENV", "yes").lower() in ("1", "yes", "true", "on")
@@ -198,41 +198,41 @@ def result_keyboard(result: CheckResult, index: int) -> Optional[InlineKeyboardM
         builder.row(InlineKeyboardButton(text=f"{label} login", url=url))
         added = True
     if result.family_invite:
-        builder.row(InlineKeyboardButton(text="👨‍👩‍👧 Family invite", url=result.family_invite))
+        builder.row(InlineKeyboardButton(text="Family invite", url=result.family_invite))
         added = True
     builder.row(
-        InlineKeyboardButton(text="📄 Export cookies", callback_data=f"res:exp:{index}"),
-        InlineKeyboardButton(text="🔄 Recheck", callback_data=f"res:chk:{index}"),
+        InlineKeyboardButton(text="Export cookies", callback_data=f"res:exp:{index}"),
+        InlineKeyboardButton(text="Recheck", callback_data=f"res:chk:{index}"),
     )
     if browser.enabled:
-        builder.row(InlineKeyboardButton(text="🌐 Browser verify", callback_data=f"res:web:{index}"))
+        builder.row(InlineKeyboardButton(text="Browser verify", callback_data=f"res:web:{index}"))
     return builder.as_markup() if added or browser.enabled else builder.as_markup()
 
 def filter_menu() -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
     builder.button(text="Netflix", callback_data="flt:svc:netflix")
     builder.button(text="Spotify", callback_data="flt:svc:spotify")
-    builder.button(text="✅ Alive", callback_data="flt:st:ALIVE")
-    builder.button(text="🟡 Free", callback_data="flt:st:FREE")
-    builder.button(text="❌ Dead", callback_data="flt:st:DEAD")
-    builder.button(text="🎟 Has NFToken", callback_data="flt:nt:1")
-    builder.button(text="💳 Subscribed", callback_data="flt:sub:1")
-    builder.button(text="🏷 Premium", callback_data="flt:plan:premium")
-    builder.button(text="⏳ Expiring ≤7d", callback_data="flt:exp:7")
-    builder.button(text="💀 Expired", callback_data="flt:expired:1")
-    builder.button(text="✍️ Text search", callback_data="flt:search")
-    builder.button(text="♻️ Reset", callback_data="flt:reset")
+    builder.button(text="Alive", callback_data="flt:st:ALIVE")
+    builder.button(text="Free", callback_data="flt:st:FREE")
+    builder.button(text="Dead", callback_data="flt:st:DEAD")
+    builder.button(text="Has NFToken", callback_data="flt:nt:1")
+    builder.button(text="Subscribed", callback_data="flt:sub:1")
+    builder.button(text="Premium", callback_data="flt:plan:premium")
+    builder.button(text="Expiring ≤7d", callback_data="flt:exp:7")
+    builder.button(text="Expired", callback_data="flt:expired:1")
+    builder.button(text="Text search", callback_data="flt:search")
+    builder.button(text="Reset", callback_data="flt:reset")
     builder.adjust(2, 3, 3, 2)
     return builder.as_markup()
 
 def export_menu() -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
-    builder.button(text="📄 Full details (.txt)", callback_data="exp:full")
-    builder.button(text="🍪 Cookies only (.txt)", callback_data="exp:cookies")
-    builder.button(text="🔗 Login links (.txt)", callback_data="exp:links")
-    builder.button(text="🧾 JSON", callback_data="exp:json")
-    builder.button(text="📊 CSV", callback_data="exp:csv")
-    builder.button(text="📦 Netscape files (.zip)", callback_data="exp:zip")
+    builder.button(text="Full details (.txt)", callback_data="exp:full")
+    builder.button(text="Cookies only (.txt)", callback_data="exp:cookies")
+    builder.button(text="Login links (.txt)", callback_data="exp:links")
+    builder.button(text="JSON", callback_data="exp:json")
+    builder.button(text="CSV", callback_data="exp:csv")
+    builder.button(text="Netscape files (.zip)", callback_data="exp:zip")
     builder.adjust(2, 2, 2)
     return builder.as_markup()
 
@@ -745,12 +745,12 @@ def account_keyboard(row: dict[str, Any], page: int = 0) -> InlineKeyboardMarkup
     builder = InlineKeyboardBuilder()
     token = row.get("nftoken")
     if token:
-        builder.row(InlineKeyboardButton(text="🖥 PC login", url=f"https://netflix.com/?nftoken={token}"))
-        builder.row(InlineKeyboardButton(text="📱 Phone login", url=f"https://netflix.com/unsupported?nftoken={token}"), InlineKeyboardButton(text="📺 TV login", url=f"https://netflix.com/tv2?nftoken={token}"))
+        builder.row(InlineKeyboardButton(text="PC login", url=f"https://netflix.com/?nftoken={token}"))
+        builder.row(InlineKeyboardButton(text="Phone login", url=f"https://netflix.com/unsupported?nftoken={token}"), InlineKeyboardButton(text="TV login", url=f"https://netflix.com/tv2?nftoken={token}"))
     else:
-        builder.row(InlineKeyboardButton(text="🎟 Generate login link", callback_data=f"acc:token:{row.get('id')}"))
-    builder.row(InlineKeyboardButton(text="📺 TV code login", callback_data=f"tv:start:{row.get('id')}"), InlineKeyboardButton(text="🍪 Cookies", callback_data=f"acc:cookies:{row.get('id')}"))
-    builder.row(InlineKeyboardButton(text="🔄 Recheck", callback_data=f"acc:chk:{row.get('id')}"), InlineKeyboardButton(text="⬅️ Back", callback_data=f"acc:pg:{page}"))
+        builder.row(InlineKeyboardButton(text="Generate login link", callback_data=f"acc:token:{row.get('id')}"))
+    builder.row(InlineKeyboardButton(text="TV code login", callback_data=f"tv:start:{row.get('id')}"), InlineKeyboardButton(text="Cookies", callback_data=f"acc:cookies:{row.get('id')}"))
+    builder.row(InlineKeyboardButton(text="Recheck", callback_data=f"acc:chk:{row.get('id')}"), InlineKeyboardButton(text="Back", callback_data=f"acc:pg:{page}"))
     return builder.as_markup()
 
 async def send_picker(message: Message, user_id: int, page: int = 0, title: str = "Pick an account", prefix: str = "acc:pick", nav: str = "acc:pg", **filters: Any) -> None:
@@ -926,7 +926,7 @@ async def on_tv_start(callback: CallbackQuery, state: FSMContext) -> None:
     await state.update_data(account_id=account_id)
     await send_card(
         callback.message, rich.tv_code_blocks(account=who), f"📺 <b>TV sign-in</b> — account <code>{formatting.esc(who)}</code>\nSend the code shown on your TV.",
-        reply_markup=InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="✖️ Cancel", callback_data="tv:cancel")]])
+        reply_markup=InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="Cancel", callback_data="tv:cancel")]])
     )
 
 @router.callback_query(F.data == "tv:cancel")
@@ -990,8 +990,8 @@ async def on_tvc_pick(callback: CallbackQuery) -> None:
 
 def proxy_menu() -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
-    builder.button(text="🔄 Refresh & test", callback_data="prox:refresh")
-    builder.button(text="📊 Stats", callback_data="prox:stats")
+    builder.button(text="Refresh & test", callback_data="prox:refresh")
+    builder.button(text="Stats", callback_data="prox:stats")
     builder.adjust(2)
     return builder.as_markup()
 
@@ -1063,7 +1063,8 @@ async def main() -> None:
 
     log.info("starting bot · concurrency=%s nftoken=%s browser=%s", CONCURRENCY, GENERATE_NFTOKEN, BROWSER_MODE)
     try:
-        await bot.delete_webhook(drop_pending_updates=False)
+        # 🚨 CRITICAL FIX: Delete webhook to prevent TelegramConflictError
+        await bot.delete_webhook(drop_pending_updates=True)
         await dispatcher.start_polling(bot)
     finally:
         await PROXY_POOL.stop()
