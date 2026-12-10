@@ -1,11 +1,4 @@
-"""Premium (custom) emoji ids used inside rich messages.
-
-All fallbacks are set to empty strings so only premium emojis show.
-If the bot owner doesn't have Premium, the message will show blank spaces
-instead of basic emojis.
-"""
 from __future__ import annotations
-
 import os
 from typing import Optional
 
@@ -14,21 +7,11 @@ ORDER = (
     "link", "cookie", "plan", "globe", "clock", "user", "stats", "import", "export", "filter",
     "search", "check", "refresh", "fire", "star", "gem", "lock", "unlock", "bolt", "shield",
     "sparkle", "play", "film", "mail", "card", "calendar", "trash", "settings", "info", "rocket",
-    "crown", "target", "code", "copy", "download", "upload", "list", "warn", "question", "heart",
+    "crown", "target", "code", "copy", "download", "upload", "list", "warn", "question", "heart", "back", "help"
 )
 
 # 🚨 NO BASIC EMOJIS
-FALLBACK = {
-    "netflix": "", "spotify": "", "alive": "", "free": "", "dead": "", "error": "",
-    "key": "", "tv": "", "phone": "", "pc": "", "link": "", "cookie": "", "plan": "",
-    "globe": "", "clock": "", "user": "", "stats": "", "import": "", "export": "",
-    "filter": "", "search": "", "check": "", "refresh": "", "fire": "", "star": "",
-    "gem": "", "lock": "", "unlock": "", "bolt": "", "shield": "", "sparkle": "",
-    "play": "", "film": "", "mail": "", "card": "", "calendar": "", "trash": "",
-    "settings": "", "info": "", "rocket": "", "crown": "", "target": "", "code": "",
-    "copy": "", "download": "", "upload": "", "list": "", "warn": "", "question": "",
-    "heart": "",
-}
+FALLBACK = {k: "" for k in ORDER}
 
 _DEFAULT_IDS = (
     "6111778259374971023", "6111858858731248049", "6113661069958323609", "6111789872966540026",
@@ -43,22 +26,20 @@ _DEFAULT_IDS = (
     "6113663268981577878", "6113972652655779053", "6114088170096171679", "6113932687985089702",
     "6111520084595841240", "6111805583956908895", "6114088376254602136", "6111660547206298910",
     "6113794969858742749", "6113925438080293478", "6111591338103282201", "6113971321215916801",
-    "6113952315985631461", "6111769725274953248",
+    "6113952315985631461", "6111769725274953248", "6113952315985631461", "6114195969480334798"
 )
 
 def _ids_from_env() -> tuple[str, ...]:
     raw = os.getenv("EMOJI_IDS", "").strip()
-    if not raw:
-        return _DEFAULT_IDS
-    items = tuple(part.strip() for part in raw.replace("\n", ",").split(",") if part.strip())
-    if len(items) < len(ORDER):
-        items = items + _DEFAULT_IDS[len(items):]
+    if not raw: return _DEFAULT_IDS
+    items = tuple(p.strip() for p in raw.replace("\n", ",").split(",") if p.strip())
+    if len(items) < len(ORDER): items = items + _DEFAULT_IDS[len(items):]
     return items[: len(ORDER)]
 
 EMOJI = dict(zip(ORDER, _ids_from_env()))
 _DISABLED = False
 
-def disable() -> None:
+def disable():
     global _DISABLED
     _DISABLED = True
 
@@ -69,7 +50,12 @@ def fallback(key: str) -> str:
     return FALLBACK.get(key, "")
 
 def emoji_id(key: str) -> Optional[str]:
-    if not enabled():
-        return None
+    if not enabled(): return None
     value = EMOJI.get(key)
     return value if value and value.isdigit() else None
+
+def tg_emoji(key: str) -> str:
+    """Text ke andar premium emoji render karne ke liye."""
+    eid = emoji_id(key)
+    if eid: return f'<tg-emoji emoji-id="{eid}">•</tg-emoji>'
+    return ""
