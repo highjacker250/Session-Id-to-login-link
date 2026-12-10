@@ -1,20 +1,4 @@
-"""Free rotating proxy pool.
-
-Pulls public lists, health-checks them in the background, then hands a fresh
-working proxy to every check. Nothing here is guaranteed forever — free proxies
-die constantly — so the pool keeps re-fetching and re-validating on a timer and
-simply falls back to a direct connection when it has nothing usable.
-
-Sources (all public, plain-text):
-  * TheSpeedX/PROXY-List       — most reliable, updates daily
-  * dinoz0rg/proxy-list        — verified checked proxies
-  * officialputuid/KangProxy   — fast, updates often
-  * komutan234/Proxy-List-Free — updates every 2 mins
-  * Thordata/awesome-free-proxy-list — daily verified
-
-Only http(s) proxies rotate per request. socks4/socks5 are collected too and
-used when `aiohttp-socks` is installed, through a dedicated connector.
-"""
+"""Free rotating proxy pool."""
 from __future__ import annotations
 
 import asyncio
@@ -27,14 +11,13 @@ from typing import Iterable, Optional
 
 import aiohttp
 
-try:  # optional — only needed for socks proxies
+try:
     from aiohttp_socks import ProxyConnector
-except Exception:  # pragma: no cover
+except Exception:
     ProxyConnector = None
 
 
 async def _curl(url: str, timeout: int = 25) -> str:
-    """Last-resort fetch through the system curl (works where aiohttp DNS fails)."""
     try:
         proc = await asyncio.create_subprocess_exec(
             "curl", "-sL", "--max-time", str(timeout), "-A",
@@ -65,62 +48,16 @@ class Source:
     scheme: str = "http"
 
 
+# 🚨 NEW FAST PROXY SOURCES
 DEFAULT_SOURCES: tuple[Source, ...] = (
-    # TheSpeedX (most reliable, updates daily)
-    Source(
-        "speedx-http",
-        "https://raw.githubusercontent.com/TheSpeedX/PROXY-List/master/http.txt",
-        "http",
-    ),
-    Source(
-        "speedx-socks5",
-        "https://raw.githubusercontent.com/TheSpeedX/PROXY-List/master/socks5.txt",
-        "socks5",
-    ),
-    # dinoz0rg (verified checked proxies)
-    Source(
-        "dinoz0rg-http",
-        "https://raw.githubusercontent.com/dinoz0rg/proxy-list/main/checked_proxies/http.txt",
-        "http",
-    ),
-    Source(
-        "dinoz0rg-socks5",
-        "https://raw.githubusercontent.com/dinoz0rg/proxy-list/main/checked_proxies/socks5.txt",
-        "socks5",
-    ),
-    # KangProxy (fast, updates often)
-    Source(
-        "kangproxy-http",
-        "https://cdn.jsdelivr.net/gh/officialputuid/KangProxy@main/http/http.txt",
-        "http",
-    ),
-    Source(
-        "kangproxy-socks5",
-        "https://cdn.jsdelivr.net/gh/officialputuid/KangProxy@main/socks5/socks5.txt",
-        "socks5",
-    ),
-    # komutan234 (updates every 2 mins)
-    Source(
-        "komutan-http",
-        "https://raw.githubusercontent.com/komutan234/Proxy-List-Free/main/proxies/http.txt",
-        "http",
-    ),
-    Source(
-        "komutan-socks5",
-        "https://raw.githubusercontent.com/komutan234/Proxy-List-Free/main/proxies/socks5.txt",
-        "socks5",
-    ),
-    # Thordata (daily verified, but fewer proxies)
-    Source(
-        "thordata-all",
-        "https://raw.githubusercontent.com/Thordata/awesome-free-proxy-list/main/proxies/all.txt",
-        "",
-    ),
+    Source("proxmint", "https://raw.githubusercontent.com/proxmint/free-proxy-list/main/proxies/all.txt", ""),
+    Source("stormsia", "https://raw.githubusercontent.com/stormsia/proxy-list/main/working_proxies.txt", ""),
+    Source("speedx-http", "https://raw.githubusercontent.com/TheSpeedX/PROXY-List/master/http.txt", "http"),
+    Source("komutan-http", "https://raw.githubusercontent.com/komutan234/Proxy-List-Free/main/proxies/http.txt", "http"),
 )
 
 
 def normalize(line: str, default_scheme: str = "http") -> Optional[str]:
-    """`1.2.3.4:8080`, `http://1.2.3.4:8080`, `user:pass@1.2.3.4:8080` -> url."""
     raw = (line or "").strip().strip('",')
     if not raw or raw.startswith("#") or raw.startswith("//"):
         return None
@@ -175,8 +112,6 @@ class ProxyEntry:
 
 
 class ProxyPool:
-    """Round-robin pool with background refresh + health tracking."""
-
     def __init__(
         self,
         enabled: bool = True,
@@ -222,9 +157,6 @@ class ProxyPool:
             if norm:
                 self._entries[norm] = ProxyEntry(url=norm, source="static")
 
-    # ------------------------------------------------------------------ #
-    # fetching
-    # ------------------------------------------------------------------ #
     async def _fetch_source(self, session: aiohttp.ClientSession, source: Source) -> list[str]:
         text = ""
         try:
@@ -250,7 +182,6 @@ class ProxyPool:
         return found
 
     async def fetch(self) -> int:
-        """Pull every source, merge new proxies into the pool."""
         if not self.enabled or self._fetching:
             return 0
         self._fetching = True
@@ -285,9 +216,6 @@ class ProxyPool:
             self._fetching = False
         return added
 
-    # ------------------------------------------------------------------ #
-    # validation
-    # ------------------------------------------------------------------ #
     async def _probe(self, url: str) -> tuple[bool, int]:
         started = time.monotonic()
         scheme = scheme_of(url)
@@ -320,7 +248,6 @@ class ProxyPool:
         return pool[:limit]
 
     async def validate(self, limit: Optional[int] = None) -> int:
-        """Probe up to `limit` candidates and mark the working ones alive."""
         if not self.enabled or self._validating:
             return 0
         self._validating = True
@@ -357,7 +284,6 @@ class ProxyPool:
         return {"added": added, "alive": alive, "total": len(self._entries)}
 
     async def ensure(self, force: bool = False) -> None:
-        """Cheap gate: refresh only when the pool looks stale/empty."""
         if not self.enabled:
             return
         now = time.time()
@@ -368,15 +294,11 @@ class ProxyPool:
         elif empty and (now - self._last_validate) > 60 and not self._validating:
             await self.validate()
 
-    # ------------------------------------------------------------------ #
-    # rotation
-    # ------------------------------------------------------------------ #
     def alive_count(self) -> int:
         now = time.time()
         return sum(1 for e in self._entries.values() if e.healthy(now, self.health_ttl))
 
     def pick(self) -> Optional[str]:
-        """Next healthy proxy, round-robin. None => go direct."""
         if not self.enabled:
             return None
         now = time.time()
@@ -417,7 +339,6 @@ class ProxyPool:
             entry.fail_count += 1
             entry.fail_streak += 1
 
-    # ------------------------------------------------------------------ #
     def stats(self) -> dict:
         now = time.time()
         alive = self.alive_count()
@@ -441,9 +362,7 @@ class ProxyPool:
             "ready": alive > 0,
         }
 
-    # ------------------------------------------------------------------ #
     async def run_forever(self) -> None:
-        """Background loop: refresh on start, then keep the pool warm."""
         if not self.enabled:
             return
         try:
@@ -474,9 +393,6 @@ class ProxyPool:
             self._task = None
 
 
-# --------------------------------------------------------------------------- #
-# construction from env
-# --------------------------------------------------------------------------- #
 def providers_from_env() -> list[Source]:
     raw = os.getenv("PROXY_SOURCES", "").strip()
     if not raw:
